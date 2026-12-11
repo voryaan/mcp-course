@@ -1,444 +1,82 @@
-# mcp-course
+# MCP Course
 
-SetUp:-
+A notebook-based introduction to the Model Context Protocol (MCP). The course builds from the problem MCP addresses, through its architecture, to the security concepts needed to expose capabilities responsibly.
 
-1. uv init
-2. uv venv --python 3.13.9
-3. source .venv/bin/activate
-4. uv add langchain langchain-mcp-adapters langchain-openai langgraph "mcp[cli]" mysql-connector-python python-dotenv streamlit
-5. uv sync
-6. uv run python -c "import langchain, langgraph, streamlit, mysql.connector; print('Installation successful!')"
+## Learning path
 
+Work through the modules in order. Each module assumes you understand the ideas in the previous one. The numbered notebooks are the lessons; open them in Jupyter or another notebook viewer and follow the explanations and diagrams.
 
-## End to end project-1
-Download My SQL Work Bench Server:-
-https://dev.mysql.com/downloads/mysql/?utm_source=chatgpt.com
-Start : sudo /usr/local/mysql/support-files/mysql.server start
-Status : sudo /usr/local/mysql/support-files/mysql.server status
-check the password :  mysql -u root -p
+### Module 1: Foundations
 
+This module explains why MCP exists and where it fits in an AI application. The central problem is that a language model cannot automatically access your company database, APIs, files, or other systems. Without a shared approach, each AI application and each external system can require a separate custom integration. That creates duplicated work and makes integrations harder to maintain.
 
-Export Path : echo 'export PATH="/usr/local/mysql/bin:$PATH"' >> ~/.zshrc
-Load updated config : source ~/.zshrc
-mysql --version
+The lessons cover:
 
-Download mysql work bench app :-
-https://dev.mysql.com/downloads/workbench/?utm_source=chatgpt.com
+1. [Understanding the problem MCP solves](src/mcp_course/1-Foundations/1.1-Understanding-the-problem-MCP-solves.ipynb) — Starts with an assistant that needs to work with information and actions spread across databases, APIs, files, and business systems. It explains why the model needs a way to reach those capabilities.
+2. [How MCP improves this](src/mcp_course/1-Foundations/1.2-How-MCP-improves-this.ipynb) — Introduces MCP as a standard way for an AI application to discover and use capabilities supplied by MCP servers. The protocol standardizes communication; it does not provide the model, make every application compatible, or grant access by itself.
+3. [What MCP stands for](src/mcp_course/1-Foundations/1.3-What-does-MCP-stand-for.ipynb) — Breaks down Model, Context, and Protocol, and explains how a server can describe the capabilities it offers and how to call them.
+4. [Is MCP the same as an API?](src/mcp_course/1-Foundations/1.4-Is-MCP-the-same-as-an-API.ipynb) — Clarifies that MCP and APIs have related but distinct roles. An MCP server may call an existing API, database, or filesystem behind the scenes; MCP does not replace those systems.
+5. [When should you use MCP?](src/mcp_course/1-Foundations/1.5-When-should-you-use-MCP.ipynb) — Helps decide when a reusable, consistent integration is useful and when a direct call to one fixed API is simpler.
 
-### Create the MySQL database and tables using SQL
+After this module, you should be able to describe the integration problem, explain MCP's role in solving it, and distinguish MCP from the services it connects to.
 
-1. Step 4.1 — Create a database
-In MySQL Workbench, open a new SQL tab and execute:
+### Module 2: MCP architecture
 
-CREATE DATABASE IF NOT EXISTS company_management;
+This module follows an MCP request from the user to an external system and back. It introduces the parts of an MCP setup and the rules and connection methods they use to communicate.
 
-USE company_management;
+The lessons cover:
 
-2. Step 4.2 — Create the departments table
-USE company_management;
+1. [The three main components](src/mcp_course/2-MCP-architecture/2.1-The-three-main-components.ipynb) — Explains the **host**, the user-facing application that coordinates the conversation; the **client**, which handles the MCP connection and protocol; and the **server**, which implements and exposes capabilities. A host commonly uses a separate client for each server. The server usually performs the requested operation; the host coordinates the model interaction.
+2. [What happens when a user asks a question?](src/mcp_course/2-MCP-architecture/2.2-What-happens-when-a-user-asks-a-question.ipynb) — Traces the flow: the host gives the model relevant tool definitions, the model proposes a tool call, the host and client send it to the server, the server accesses the underlying system, and the result returns to the model for a user-facing answer. The model does not connect directly to the database.
+3. [The three core server capabilities](src/mcp_course/2-MCP-architecture/2.3-The-three-core-server-capabilities.ipynb) — Compares **tools** (actions or queries the model can request), **resources** (information the host or client can retrieve as context), and **prompts** (reusable message templates). It also highlights that tools can change real systems, so their descriptions and constraints matter.
+4. [What is JSON-RPC?](src/mcp_course/2-MCP-architecture/2.4-What-is-JSON-RPC.ipynb) — Introduces JSON-RPC 2.0, the common format MCP uses for requests, responses, and notifications. This lets clients communicate without knowing how each server implements its capabilities internally.
+5. [What is a transport?](src/mcp_course/2-MCP-architecture/2.5-What-is-a-transport.ipynb) — Distinguishes the message rules from the way messages travel. It introduces **STDIO**, commonly used for a local server process, and **Streamable HTTP**, used to connect to a server over HTTP, including remote deployments.
 
-CREATE TABLE IF NOT EXISTS departments (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    name VARCHAR(100) NOT NULL UNIQUE,
-    location VARCHAR(100) NOT NULL,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-) ENGINE=InnoDB;
+After this module, you should be able to explain who participates in an MCP connection, trace a tool call, choose the right capability type for a need, and distinguish the protocol from its transport.
 
+### Module 3: Authentication and security
 
-3. Step 4.3 — Create the employees table
+This module covers how an MCP server can establish who is making a request and decide what that caller may do. The key distinction is that a valid identity does not automatically grant access to every capability. Security decisions must be enforced by trusted application and server code, not left to the language model.
 
-USE company_management;
+The lessons cover:
 
-CREATE TABLE IF NOT EXISTS employees (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    name VARCHAR(100) NOT NULL,
-    email VARCHAR(255) NOT NULL UNIQUE,
-    department_id INT NOT NULL,
-    manager_id INT NULL,
-    job_title VARCHAR(100) NOT NULL,
-    salary DECIMAL(12, 2) NOT NULL DEFAULT 0,
-    hire_date DATE NULL,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+1. [Authentication](src/mcp_course/3-MCP-Authentication-and-Security/3.1.Authentication.ipynb) — Defines authentication as verifying the identity of a user or client, and motivates it with examples of company data and operations that should not be open to everyone.
+2. [Authentication vs. authorization](src/mcp_course/3-MCP-Authentication-and-Security/3.2-Authentication-vs-authorization.ipynb) — Separates identity checks from permission checks, and introduces auditing (recording access) and transport encryption (protecting data in transit) as additional security concerns.
+3. [What is a credential?](src/mcp_course/3-MCP-Authentication-and-Security/3.3-What-is-a-credential.ipynb) — Surveys credentials such as passwords, API keys, bearer tokens, cookies, OAuth tokens, and client certificates. It explains bearer tokens and why reusable secrets must be protected from repositories, browser code, and logs.
+4. [Common authentication methods](src/mcp_course/3-MCP-Authentication-and-Security/3.4-Common-authentication-methods.ipynb) — Compares API keys, bearer tokens, OAuth/OpenID Connect, and session-based authentication, including typical uses and trade-offs. Use this lesson to understand why a simple shared secret can suit a learning setup while a multi-user application generally needs stronger identity and permission flows.
+5. [What is OAuth 2.1?](src/mcp_course/3-MCP-Authentication-and-Security/3.5-What-is-OAuth-2.1.ipynb) — Explains the roles of a client, authorization server, and protected resource, and how an access token is issued, sent, and validated. It distinguishes resource-server support from providing an application's sign-in interface or issuing tokens.
+6. [What are scopes and roles?](src/mcp_course/3-MCP-Authentication-and-Security/3.6-What are scopes and roles.ipynb) — Explains scopes as permissions attached to a token and roles as groups of permissions associated with responsibilities. It also explains why one shared token cannot, by itself, distinguish individual users.
+7. [How authentication fits into MCP](src/mcp_course/3-MCP-Authentication-and-Security/3.7-How authentication fits into MCP.ipynb) — Applies the concepts to a tool request: authenticate the request at the server boundary, check authorization, and only then perform the operation. It also explains common HTTP status codes for authentication, authorization, and request failures.
 
-    CONSTRAINT fk_employee_department
-        FOREIGN KEY (department_id)
-        REFERENCES departments(id),
+After this module, you should be able to distinguish authentication from authorization, recognize common credential types, understand the purpose of OAuth, scopes, and roles, and identify where access checks belong in an MCP system.
 
-    CONSTRAINT fk_employee_manager
-        FOREIGN KEY (manager_id)
-        REFERENCES employees(id),
+### Module 4: End-to-end project — Company MCP
 
-    CONSTRAINT chk_employee_salary
-        CHECK (salary >= 0),
+This project brings the earlier concepts together in a company management assistant backed by MySQL. You prepare a company database, expose its data and operations through an MCP server, and connect the server to an AI assistant using LangChain and Streamlit.
 
-    INDEX idx_employee_department (department_id),
-    INDEX idx_employee_manager (manager_id)
-) ENGINE=InnoDB;
+The project walks through:
 
+- Creating and populating a MySQL database for departments, employees, projects, tasks, customers, and invoices, including relationships between those records.
+- Creating a dedicated MySQL user for the application and configuring the database connection through environment variables.
+- Building the Python-to-MySQL connection layer, then implementing an MCP server that exposes database operations as tools.
+- Connecting to the server with MCP Inspector and exercising read and write operations, such as finding employees, searching projects, listing invoices, creating records, assigning tasks, and updating task status.
+- Connecting the MCP server to an LLM with LangChain and using a Streamlit chat interface to ask questions and request operations in natural language.
 
-4. Step 4.4 — Create the projects table
+The [Company MCP project README](src/mcp_course/4-End-To-End-Project-1/company-mcp/README.md) contains the detailed database setup, SQL examples, environment configuration, implementation steps, and run instructions. Complete Modules 1–3 first so the project’s host/client/server flow, tools, and security concepts are familiar.
 
-USE company_management;
+## Suggested study approach
 
-CREATE TABLE IF NOT EXISTS projects (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    name VARCHAR(150) NOT NULL UNIQUE,
-    description TEXT,
-    department_id INT NOT NULL,
-    budget DECIMAL(14, 2) NOT NULL DEFAULT 0,
-    status ENUM('planned', 'active', 'completed', 'on_hold')
-        NOT NULL DEFAULT 'planned',
-    start_date DATE NULL,
-    end_date DATE NULL,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+- Read the lessons in numerical order and use each module's diagrams to follow the flow between components.
+- For each example, identify what the model decides, what the host/client coordinates, and what the server actually enforces or executes.
+- Keep the distinctions in mind: MCP versus an API; host versus client versus server; tool versus resource versus prompt; protocol versus transport; authentication versus authorization.
 
-    CONSTRAINT fk_project_department
-        FOREIGN KEY (department_id)
-        REFERENCES departments(id),
+## Repository layout
 
-    CONSTRAINT chk_project_budget
-        CHECK (budget >= 0),
-
-    INDEX idx_project_status (status),
-    INDEX idx_project_department (department_id)
-) ENGINE=InnoDB;
-
-
-5. Step 4.5 — Create the tasks table
-
-USE company_management;
-
-CREATE TABLE IF NOT EXISTS tasks (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    title VARCHAR(200) NOT NULL,
-    description TEXT,
-    employee_id INT NOT NULL,
-    project_id INT NOT NULL,
-    status ENUM('open', 'in_progress', 'completed', 'blocked')
-        NOT NULL DEFAULT 'open',
-    priority ENUM('low', 'medium', 'high', 'critical')
-        NOT NULL DEFAULT 'medium',
-    due_date DATE NULL,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        ON UPDATE CURRENT_TIMESTAMP,
-
-    CONSTRAINT fk_task_employee
-        FOREIGN KEY (employee_id)
-        REFERENCES employees(id),
-
-    CONSTRAINT fk_task_project
-        FOREIGN KEY (project_id)
-        REFERENCES projects(id),
-
-    INDEX idx_task_employee_status (employee_id, status),
-    INDEX idx_task_project (project_id),
-    INDEX idx_task_due_date (due_date)
-) ENGINE=InnoDB;
-
-
-6. Step 4.6 — Create the customers table
-USE company_management;
-
-CREATE TABLE IF NOT EXISTS customers (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    name VARCHAR(150) NOT NULL,
-    city VARCHAR(100) NOT NULL,
-    email VARCHAR(255) NOT NULL UNIQUE,
-    phone VARCHAR(30),
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-
-    INDEX idx_customer_city (city)
-) ENGINE=InnoDB;
-
-7. Step 4.7 — Create the invoices table
-
-USE company_management;
-
-CREATE TABLE IF NOT EXISTS invoices (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    customer_id INT NOT NULL,
-    invoice_number VARCHAR(50) NOT NULL UNIQUE,
-    amount DECIMAL(14, 2) NOT NULL,
-    status ENUM('unpaid', 'paid', 'overdue')
-        NOT NULL DEFAULT 'unpaid',
-    issue_date DATE NOT NULL,
-    due_date DATE NOT NULL,
-    paid_at DATETIME NULL,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-
-    CONSTRAINT fk_invoice_customer
-        FOREIGN KEY (customer_id)
-        REFERENCES customers(id),
-
-    CONSTRAINT chk_invoice_amount
-        CHECK (amount >= 0),
-
-    INDEX idx_invoice_customer_status (customer_id, status),
-    INDEX idx_invoice_due_date (due_date)
-) ENGINE=InnoDB;
-
-
-8. Step 4.8 — Verify that the tables exist
-
-USE company_management;
-
-SHOW TABLES;
-
-
-### Insert sample data directly into MySQL
-
-1. Step 5.1 — Insert departments
-
-USE company_management;
-
-INSERT INTO departments (name, location)
-VALUES
-    ('Engineering', 'Hyderabad'),
-    ('Data Science', 'Bengaluru'),
-    ('Finance', 'Hyderabad');
-
-Verify : SELECT * FROM departments;
-
-2. Step 5.2 — Insert employees
-
-First, insert employees without managers:
-
-USE company_management;
-
-INSERT INTO employees
-    (name, email, department_id, manager_id, job_title, salary, hire_date)
-VALUES
-    ('Rahul', 'rahul@example.com', 1, NULL,
-     'Engineering Manager', 150000, '2024-01-15'),
-
-    ('Priya', 'priya@example.com', 2, NULL,
-     'Data Scientist', 120000, '2024-03-10'),
-
-    ('Meera', 'meera@example.com', 3, NULL,
-     'Finance Manager', 140000, '2023-11-01');
-
-Now insert an employee who reports to Rahul:
-
-USE company_management;
-
-INSERT INTO employees
-    (name, email, department_id, manager_id, job_title, salary, hire_date)
-VALUES
-    ('Arjun', 'arjun@example.com', 1, 1,
-     'Backend Developer', 90000, '2025-02-01');
-
-Verify:
-USE company_management;
-
-SELECT
-    e.id,
-    e.name,
-    e.email,
-    e.job_title,
-    d.name AS department,
-    m.name AS manager
-FROM employees e
-JOIN departments d ON d.id = e.department_id
-LEFT JOIN employees m ON m.id = e.manager_id
-ORDER BY e.id;
-
-3. Step 5.3 — Insert projects
-
-USE company_management;
-
-INSERT INTO projects
-    (name, description, department_id, budget, status, start_date, end_date)
-VALUES
-    ('Company Portal', 'Internal employee portal', 1,
-     750000, 'active', '2026-01-01', '2026-12-31'),
-
-    ('Sales Forecasting', 'Machine learning sales forecast', 2,
-     1200000, 'active', '2026-02-01', '2026-11-30'),
-
-    ('Financial Audit', 'Annual financial audit project', 3,
-     300000, 'planned', '2026-11-01', '2027-01-31');
-
-4. Step 5.4 — Insert tasks
-
-USE company_management;
-
-INSERT INTO tasks
-    (title, description, employee_id, project_id,
-     status, priority, due_date)
-VALUES
-    ('Build employee API', 'Implement employee endpoints',
-     1, 1, 'open', 'high', '2026-11-15'),
-
-    ('Build login page', 'Implement the sign-in interface',
-     4, 1, 'in_progress', 'high', '2026-11-10'),
-
-    ('Prepare forecast', 'Build the sales forecasting model',
-     2, 2, 'open', 'critical', '2026-11-20'),
-
-    ('Review financial records', 'Review audit sample records',
-     3, 3, 'completed', 'medium', '2026-10-20');
-
-5. Step 5.5 — Insert customers
-
-USE company_management;
-
-INSERT INTO customers (name, city, email, phone)
-VALUES
-    ('Acme Technologies', 'Hyderabad',
-     'billing@acme.example', '+91-9000000001'),
-
-    ('Northstar Retail', 'Mumbai',
-     'finance@northstar.example', '+91-9000000002'),
-
-    ('Greenfield Systems', 'Hyderabad',
-     'accounts@greenfield.example', '+91-9000000003');
-
-6. Step 5.6 — Insert invoices
-
-USE company_management;
-
-INSERT INTO invoices
-    (customer_id, invoice_number, amount, status, issue_date, due_date)
-VALUES
-    (1, 'INV-1001', 150000, 'unpaid', '2026-10-01', '2026-11-05'),
-    (1, 'INV-1002', 85000, 'paid', '2026-09-01', '2026-10-01'),
-    (2, 'INV-1003', 220000, 'overdue', '2026-08-15', '2026-09-15'),
-    (3, 'INV-1004', 95000, 'unpaid', '2026-10-05', '2026-11-12');
-
-7. Step 5.7 — Verify the data
-
-USE company_management;
-
-SELECT COUNT(*) AS department_count FROM departments;
-SELECT COUNT(*) AS employee_count FROM employees;
-SELECT COUNT(*) AS project_count FROM projects;
-SELECT COUNT(*) AS task_count FROM tasks;
-SELECT COUNT(*) AS customer_count FROM customers;
-SELECT COUNT(*) AS invoice_count FROM invoices;
-
-
-### Create a dedicated MySQL user for the MCP application
-
-
-CREATE USER IF NOT EXISTS 'mcp_app'@'localhost'
-IDENTIFIED BY 'root';
-
-GRANT SELECT, INSERT, UPDATE
-ON company_management.*
-TO 'mcp_app'@'localhost';
-
-FLUSH PRIVILEGES;
-
-### Set up the Python MCP project
-
-1. Create the project files
-company-mcp/
-├── .venv/
-├── .env
-├── .gitignore
-├── db.py
-├── server.py
-└── test_server.py
-
-2. Configure .env
-MYSQL_HOST=127.0.0.1
-MYSQL_PORT=3306
-MYSQL_DATABASE=company_management
-MYSQL_USER=mcp_app
-MYSQL_PASSWORD=root
-
-### 8. Create db.py: the Python-to-MySQL connection layer
-
-1. Create db.py: the Python-to-MySQL connection layer
-2. create check_mysql.py
-    - python check_mysql.py
-
-### 9. Create server.py: expose MySQL operations as MCP tools
-
-1. Start the MCP Inspector
-    - mcp dev server.py
-
-### Test the complete database operations through MCP
-1. Test 1 — Read departments
-2. Test 2 — Read employees with their departments and managers  
-    - {
-  "department": "Engineering"
-}
-    - {
-  "city": "Hyderabad"
-}
-
-3. Test 3 — Search projects by budget
-    - Call search_projects with:
-        - {
-  "status": "active",
-  "min_budget": 500000
-}
-
-4. Test 4 — Find unpaid invoices for Hyderabad customers
-    - Call list_unpaid_invoices with:
-    - {
-  "city": "Hyderabad"
-}
-
-5. Test 5 — Calculate the outstanding amount for each customer
-    - Call invoice_summary_by_customer with:
-
-6. Test 6 — Create an employee through MCP
-    - Call create_employee with:
-    - {
-  "name": "Vikram",
-  "email": "vikram@example.com",
-  "department_name": "Engineering",
-  "job_title": "Backend Developer",
-  "salary": 95000,
-  "manager_name": "Rahul",
-  "hire_date": "2026-10-22"
-}
-    - Now call list_employees again:
-    - To verify the insertion independently of MCP, execute this in MySQL Workbench:
-    - SELECT
-    e.id,
-    e.name,
-    e.email,
-    d.name AS department,
-    m.name AS manager
-FROM employees e
-JOIN departments d ON d.id = e.department_id
-LEFT JOIN employees m ON m.id = e.manager_id
-WHERE e.email = 'vikram@example.com';
-
-7. Test 7 — Create a new project
-    - Call create_project:
-
-8. Test 8 — Assign a task to an employee
-    - Call create_task:
-    - {
-  "title": "Build customer segmentation model",
-  "assignee_name": "Priya",
-  "project_name": "Customer Analytics Platform",
-  "description": "Build a customer segmentation model",
-  "priority": "high",
-  "due_date": "2026-11-25"
-}
-    - Then call list_tasks:
-    - {
-  "assignee_name": "Priya",
-  "project_name": "Customer Analytics Platform"
-}
-
-9. Test 9 — Update the task status
-    - Call update_task_status using the actual task ID returned by the previous call:
-    - {
-  "task_id": 5,
-  "status": "in_progress"
-}
-
-### 13. Connect the MCP server to an LLM using LangChain
-1. Create ai_assistant.py
-2. Step 13.3 — Run the AI assistant
-    - uv run python server.py 
-    - New terminal : streamlit run streamlit_app_streamable_http_auth.py
-    - 
-
+```text
+src/mcp_course/
+├── 1-Foundations/                         # Why MCP exists and when it fits
+├── 2-MCP-architecture/                    # Components, capabilities, messages, transports
+├── 3-MCP-Authentication-and-Security/     # Identity, credentials, OAuth, permissions
+└── 4-End-To-End-Project-1/
+    └── company-mcp/                       # Company management assistant backed by MySQL
+```
